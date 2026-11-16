@@ -1,0 +1,128 @@
+name: Workbench intent check
+description: Fail the build when code drifts from the intent committed in .workbench/graph.json, and explain the drift in one PR comment.
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  version:
+    description: Release tag of the workbench binary to use. Defaults to the tag this action is pinned to, or the latest release.
+    default: ""
+  base:
+    description: Branch or commit to compare with. Defaults to the pull request's base branch.
+    default: ""
+  mode:
+    description: "`fail` (block the merge on drift) or `warn` (report only). Overrides .workbench/check.toml."
+    default: ""
+  anthropic-api-key:
+    description: API key for the satisfaction check. Without it the action runs only the checks that need no model.
+    default: ""
+  comment:
+    description: Post or update a single PR comment with the report.
+    default: "true"
+  args:
+    description: Extra arguments for `workbench check`.
+    default: ""
+  github-token:
+    description: Token used to download the binary and write the PR comment.
+    default: ${{ github.token }}
+
+outputs:
+  exit-code:
+    description: "Exit code of workbench check: 0 clean, 1 drift, 2 config error, 3 model unavailable."
+    value: ${{ steps.check.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Download workbench
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        VERSION: ${{ inputs.version || github.action_ref }}
+        ACTION_REPO: ${{ github.action_repository }}
+      run: |
+        case "${RUNNER_OS}-${RUNNER_ARCH}" in
+          Linux-X64) target=x86_64-unknown-linux-musl ;;
+          Linux-ARM64) target=aarch64-unknown-linux-musl ;;
+          macOS-X64) target=x86_64-apple-darwin ;;
+          macOS-ARM64) target=aarch64-apple-darwin ;;
+          *) echo "::error::workbench has no binary for ${RUNNER_OS}-${RUNNER_ARCH}"; exit 2 ;;
+        esac
+        dir="${RUNNER_TEMP}/workbench-bin"
+        mkdir -p "$dir"
+        # A branch or SHA ref is not a release; fall back to the latest release then.
+        tag=""
+        if [[ "$VERSION" == v* ]]; then tag="$VERSION"; fi
+        gh release download $tag -R "$ACTION_REPO" -p "workbench-${target}.tar.gz" -D "$dir" --clobber
+        tar -xzf "$dir/workbench-${target}.tar.gz" -C "$dir"
+        echo "$dir" >> "$GITHUB_PATH"
+
+    - name: Restore verdict cache
+      uses: actions/cache@v4
+      with:
+        path: .workbench/.check-cache
+        key: workbench-check-${{ github.sha }}
+        restore-keys: workbench-check-
+
+    - name: Run workbench check
+      id: check
+      shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        BASE: ${{ inputs.base }}
+        MODE: ${{ inputs.mode }}
+        ARGS: ${{ inputs.args }}
+      run: |
+        flags=(--format text --md-out "${RUNNER_TEMP}/workbench-check.md")
+        if [[ -n "$BASE" ]]; then
+          flags+=(--base "$BASE")
+        elif [[ -n "${GITHUB_BASE_REF:-}" ]]; then
+          git fetch --no-tags origin "${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}" || true
+        fi
+        [[ -n "$MODE" ]] && flags+=(--mode "$MODE")
+        [[ -z "$ANTHROPIC_API_KEY" ]] && flags+=(--no-llm)
+        # ARGS is split on spaces on purpose: it carries extra flags.
+        # shellcheck disable=SC2206
+        flags+=($ARGS)
+        set +e
+        workbench check "${flags[@]}"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [[ -f "${RUNNER_TEMP}/workbench-check.md" ]]; then
+          cat "${RUNNER_TEMP}/workbench-check.md" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        CODE: ${{ steps.check.outputs.exit-code }}
+      run: |
+        report="${RUNNER_TEMP}/workbench-check.md"
+        [[ -f "$report" ]] || exit 0
+        marker='<!-- workbench-check -->'
+        existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" --paginate \
+          --jq ".[] | select(.body | startswith(\"${marker}\")) | .id" | head -n 1)
+        if [[ -n "$existing" ]]; then
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing}" -F "body=@${report}" > /dev/null
+        elif [[ "$CODE" != "0" ]] || ! grep -q "No drift: the code matches" "$report"; then
+          # Only start a comment when there is something to say; a clean PR stays quiet.
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${PR}/comments" -F "body=@${report}" > /dev/null
+        fi
+
+    - name: Fail on drift
+      if: steps.check.outputs.exit-code != '0'
+      shell: bash
+      env:
+        CODE: ${{ steps.check.outputs.exit-code }}
+      run: |
+        case "$CODE" in
+          1) echo "::error::Code drifted from the committed intent. See the report above." ;;
+          2) echo "::error::workbench check could not run (usage or config error). See the log above." ;;
+          3) echo "::error::The model could not be reached, and on_llm_error is \"fail\"." ;;
+        esac
+        exit "$CODE"

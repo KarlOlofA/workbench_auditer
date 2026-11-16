@@ -1,0 +1,5 @@
+# Seeded drift: rules::save becomes a no-op, but node `rules-model` still says it provides save.
+repo = "../workbench_native"
+rev = "9b001ee"
+expect = "drift"
+needs_llm = true

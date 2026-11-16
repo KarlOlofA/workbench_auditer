@@ -1,0 +1,10 @@
+[package]
+name = "workbench-llm"
+description = "Minimal model interface for Workbench checks, with an Anthropic Messages API implementation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+reqwest.workspace = true

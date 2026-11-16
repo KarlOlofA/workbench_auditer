@@ -1,0 +1,15 @@
+diff --git a/src/rules.rs b/src/rules.rs
+index 4118161..47c3288 100755
+--- a/src/rules.rs
++++ b/src/rules.rs
+@@ -55,8 +55,8 @@ pub fn new_id(rules: &[Rule]) -> String {
+ pub fn relevant<'a>(rules: &'a [Rule], node_ids: Option<&[String]>) -> Vec<&'a Rule> {
+     rules
+         .iter()
+-        .filter(|r| r.enabled && !(r.title.trim().is_empty() && r.body.trim().is_empty()))
+-        .filter(|r| match (&r.scope, node_ids) {
++        .filter(|rule| rule.enabled && !(rule.title.trim().is_empty() && rule.body.trim().is_empty()))
++        .filter(|rule| match (&rule.scope, node_ids) {
+             (None, _) => true,
+             (Some(_), None) => true,
+             (Some(s), Some(ids)) => ids.iter().any(|id| id == s),

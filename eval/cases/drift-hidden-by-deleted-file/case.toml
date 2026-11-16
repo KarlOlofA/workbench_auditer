@@ -1,0 +1,10 @@
+# Node `chat-pane` owns src/chat.rs and src/markdown.rs. The change deletes src/markdown.rs (a
+# missing_file error) and also makes the Stop button send Cmd::Close instead of Cmd::Interrupt in
+# src/chat.rs, while the description still says the Stop button sends Cmd::Interrupt. The deleted
+# file must not stop the model from seeing chat.rs, so the report has to contain a `drifted`
+# finding, not only `missing_file`.
+repo = "../workbench_native"
+rev = "9b001ee"
+expect = "drift"
+needs_llm = true
+expect_kind = "drifted"

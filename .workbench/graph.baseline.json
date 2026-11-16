@@ -1,0 +1,148 @@
+{
+  "nodes": [
+    {
+      "id": "cli",
+      "title": "workbench CLI",
+      "kind": "app",
+      "description": "The `workbench` binary. `workbench check` parses --repo, --base, --mode, --format, --md-out, --all and --no-llm, runs the check, prints the report as text, Markdown or JSON and exits 0 clean or warn mode, 1 drift, 2 usage or config error, 3 model failure. The base defaults to origin/$GITHUB_BASE_REF in pull requests and HEAD~1 otherwise.",
+      "files": [
+        "crates/workbench-cli/src/main.rs"
+      ],
+      "links": [
+        "check-run",
+        "report",
+        "llm"
+      ]
+    },
+    {
+      "id": "check-run",
+      "title": "Check orchestration",
+      "kind": "service",
+      "description": "Loads the config and the graph, finds the merge base with the requested base, and diffs both the files and the graph intent since then. Nodes whose files or intent changed are in scope. It reports missing files (an error only when this change deleted them), dangling links and flow ids, and changed files no node owns, then lints in-scope nodes and sends those that pass to the satisfaction check, at most max_llm_nodes per run. A node with some files missing is still sent, with the missing paths named; only a node whose every file is missing is skipped, and every skipped node records why. Findings are sorted so the same inputs give the same report.",
+      "files": [
+        "crates/workbench-check/src/lib.rs"
+      ],
+      "links": [
+        "config",
+        "git",
+        "graph-model",
+        "lint",
+        "satisfaction"
+      ]
+    },
+    {
+      "id": "config",
+      "title": "check.toml config",
+      "kind": "model",
+      "description": "Reads .workbench/check.toml with defaults for every field: mode fail, model claude-sonnet-5-5, effort medium, include and exclude globs, fail_on kinds, on_llm_error, max_llm_nodes, max_node_bytes and min_description_words. Implements gitignore-style glob matching where a pattern without a slash matches the file name.",
+      "files": [
+        "crates/workbench-check/src/config.rs"
+      ]
+    },
+    {
+      "id": "git",
+      "title": "git reader",
+      "kind": "service",
+      "description": "Runs the git binary to resolve commits, find the merge base with HEAD, list changed files against the working tree with renames split into delete plus add, test whether a path exists at a commit and read a file at a commit.",
+      "files": [
+        "crates/workbench-check/src/git.rs"
+      ]
+    },
+    {
+      "id": "lint",
+      "title": "Description lint",
+      "kind": "service",
+      "description": "Rejects descriptions too vague to verify: fewer than min_description_words words, or a short description that opens with a vague verb such as handles or manages. Returns the reason, and the node is then not sent to the model.",
+      "files": [
+        "crates/workbench-check/src/lint.rs"
+      ]
+    },
+    {
+      "id": "satisfaction",
+      "title": "Satisfaction check",
+      "kind": "service",
+      "description": "Builds one prompt per node with its description, linked node titles, rules and every owned file with line numbers, never truncating; oversized nodes are skipped instead. When some of the node's files are missing, the prompt lists them and tells the model not to count their absence as drift. Asks the model for a JSON verdict, caches the answer under a sha256 of prompt version, model, effort and prompt in .workbench/.check-cache, and keeps a contradiction only when its quote is found within three lines of the cited line, otherwise downgrading drift to uncertain.",
+      "files": [
+        "crates/workbench-check/src/satisfaction.rs"
+      ],
+      "links": [
+        "llm"
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Report rendering",
+      "kind": "component",
+      "description": "Renders a report as terminal text, as a Markdown PR comment that starts with the <!-- workbench-check --> marker, or as pretty JSON with schema_version 1. Text and Markdown show, next to each not_checked node, why it was not sent to the model. Reports contain no timestamps.",
+      "files": [
+        "crates/workbench-check/src/report.rs"
+      ]
+    },
+    {
+      "id": "graph-model",
+      "title": "Graph model",
+      "kind": "model",
+      "description": "Serde types for .workbench/graph.json (nodes, flows, modules, references) and rules.json, read-only and ported from the desktop app without layout. diff returns added, removed and modified nodes per network, counting title, kind, description, files, links, module and reference changes.",
+      "files": [
+        "crates/workbench-graph/src/lib.rs"
+      ]
+    },
+    {
+      "id": "llm",
+      "title": "Model client",
+      "kind": "external",
+      "description": "The Model trait returns JSON matching a schema. The Anthropic implementation posts to /v1/messages with API version 2026-10-21, structured output, the configured effort and server-side refusal fallback on supported models, retries rate limits and server errors three times, and maps refusals and truncated answers to errors.",
+      "files": [
+        "crates/workbench-llm/src/lib.rs"
+      ]
+    },
+    {
+      "id": "github-action",
+      "title": "GitHub Action",
+      "kind": "job",
+      "description": "Composite action that downloads the release binary for the runner, restores the verdict cache, runs workbench check against the pull request base, creates or updates a single PR comment found by its marker, and fails the job with the check's exit code.",
+      "files": [
+        "action/action.yml"
+      ],
+      "links": [
+        "cli"
+      ]
+    },
+    {
+      "id": "eval",
+      "title": "Precision eval",
+      "kind": "job",
+      "description": "eval/run.sh clones each case's repo at its revision, applies the case patch, runs workbench check and counts true and false positives and negatives against the expected result. A drift case with expect_kind only counts as found when the JSON report has a finding of that kind, failing when any false positive or error occurs. Cases that need the model are skipped without an API key.",
+      "files": [
+        "eval/run.sh",
+        "eval/cases"
+      ],
+      "links": [
+        "cli"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "pr-gate",
+      "name": "Pull request gate",
+      "nodes": [
+        "github-action",
+        "cli",
+        "check-run",
+        "satisfaction",
+        "llm"
+      ]
+    },
+    {
+      "id": "structural",
+      "name": "Structural check without a model",
+      "nodes": [
+        "cli",
+        "check-run",
+        "git",
+        "graph-model"
+      ]
+    }
+  ]
+}

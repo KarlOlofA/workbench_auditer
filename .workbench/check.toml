@@ -1,0 +1,5 @@
+# Configuration for `workbench check` on this repo. Every field is optional.
+mode = "fail"
+model = "claude-sonnet-5-5"
+effort = "medium"
+exclude = [".workbench/**", ".github/**", "*.md", "*.lock", ".gitignore", "rustfmt.toml", "**/Cargo.toml", "eval/cases/**"]

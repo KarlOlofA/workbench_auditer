@@ -1,0 +1,5 @@
+# Harmless refactor: a closure variable in rules::relevant is renamed. Must stay green.
+repo = "../workbench_native"
+rev = "9b001ee"
+expect = "clean"
+needs_llm = true

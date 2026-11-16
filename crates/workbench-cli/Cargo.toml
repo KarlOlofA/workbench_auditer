@@ -1,0 +1,15 @@
+[package]
+name = "workbench-cli"
+description = "The `workbench` command line: `workbench check` drift gate for CI."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "workbench"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+workbench-check.workspace = true
+workbench-llm.workspace = true

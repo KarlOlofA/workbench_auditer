@@ -1,0 +1,10 @@
+[package]
+name = "workbench-graph"
+description = "Workbench architecture graph model: types, loading and intent diff."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

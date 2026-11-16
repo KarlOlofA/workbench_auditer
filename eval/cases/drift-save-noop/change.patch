@@ -1,0 +1,21 @@
+diff --git a/src/rules.rs b/src/rules.rs
+index 4118161..3f5397a 100755
+--- a/src/rules.rs
++++ b/src/rules.rs
+@@ -38,14 +38,8 @@ pub fn load(cwd: &Path) -> Result<Vec<Rule>, String> {
+     }
+ }
+ 
+-pub fn save(cwd: &Path, rules: &[Rule]) -> Result<(), String> {
+-    let path = cwd.join(RULES_FILE);
+-    if let Some(dir) = path.parent() {
+-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+-    }
+-    let mut text = serde_json::to_string_pretty(&RulesFile { rules: rules.to_vec() }).map_err(|e| e.to_string())?;
+-    text.push('\n');
+-    std::fs::write(path, text).map_err(|e| format!("{RULES_FILE}: {e}"))
++pub fn save(_cwd: &Path, _rules: &[Rule]) -> Result<(), String> {
++    Ok(())
+ }
+ 
+ pub fn new_id(rules: &[Rule]) -> String {

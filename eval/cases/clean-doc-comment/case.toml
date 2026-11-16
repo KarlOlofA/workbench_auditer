@@ -1,0 +1,5 @@
+# Harmless: a module doc comment in src/git.rs, a file six nodes claim. Tests fan-out noise.
+repo = "../workbench_native"
+rev = "9b001ee"
+expect = "clean"
+needs_llm = true

@@ -1,0 +1,5 @@
+# Structural drift: src/rules_view.rs is deleted while node `rules-view` still claims it.
+repo = "../workbench_native"
+rev = "9b001ee"
+expect = "drift"
+needs_llm = false

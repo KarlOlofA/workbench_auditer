@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["crates/workbench-graph", "crates/workbench-check", "crates/workbench-llm", "crates/workbench-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "UNLICENSED"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+toml = "0.8"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "blocking"] }
+clap = { version = "4", features = ["derive"] }
+workbench-graph = { path = "crates/workbench-graph" }
+workbench-check = { path = "crates/workbench-check" }
+workbench-llm = { path = "crates/workbench-llm" }
