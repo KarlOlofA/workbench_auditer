@@ -1,3 +1,9 @@
+# THIS IS NOT READY FOR USE!!!
+
+# GENUINLY IGNORE THIS PROJECT FOR NOW!!!
+
+# USE WORKBENCH EDITOR INSTEAD
+
 # workbench check
 
 A CI gate that fails the build when code stops doing what its committed intent says.
